@@ -54,11 +54,20 @@ rules:
   # PHASE 2 (after comms + migration window): change every policy below to
   #   `hash-pin` and delete the `remap` block so findings return to HIGH and
   #   start blocking. That single change flips enforcement on across the fleet.
+  #
+  # EXCEPTION: qualcomm/qcom-reusable-workflows stays on ref-pin in every phase,
+  # so callers can keep using its floating major tag (e.g. @v2) and pick up
+  # fixes without a PR in every repository. That repository protects its tags
+  # with rulesets instead. GitHub's "Require actions to be pinned to a
+  # full-length commit SHA" policy also lets reusable workflows be referenced
+  # by tag. The `/*` suffix is required: a bare owner/repo pattern does not
+  # match workflow paths such as owner/repo/.github/workflows/x.yml.
   unpinned-uses:
     remap:
       severity: low
     config:
       policies:
+        "qualcomm/qcom-reusable-workflows/*": ref-pin
         "*": ref-pin
 
   # --- OPT-IN templates (disabled until you populate them) --------------------
