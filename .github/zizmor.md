@@ -50,6 +50,9 @@ The following are treated as **blocking** (high severity):
 
 `unpinned-uses` (action pinning) is currently **advisory** and will become
 blocking in a later phase once migration tooling and communications are in place.
+The reusable workflows in `qualcomm/qcom-reusable-workflows` are exempt and can
+always be referenced by tag (e.g. `@v2`), so fixes to them roll out without a
+change in every calling repository.
 All other zizmor audits run at their default severity.
 
 ## Exceptions
