@@ -108,34 +108,38 @@ jobs:
       security-events: write # upload SARIF to code scanning (Advanced Security)
       contents: read         # clone the repo under audit (private/internal repos)
       actions: read          # read workflow run metadata (private/internal repos)
+    env:
+      # zizmor-action runs Python module commands (`python3 -m ...`) from the
+      # workspace, which holds the code under audit. By default Python looks in
+      # the working directory first, so files in that code could run in place of
+      # the real modules. PYTHONSAFEPATH=1 (Python 3.11+; ubuntu-latest ships
+      # 3.12) stops Python from adding the working directory to its import path.
+      PYTHONSAFEPATH: "1"
     steps:
       - name: Checkout repository under audit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Fetch the trusted central policy from a pinned SHA. Because this is a
-      # separate checkout of the CENTRAL repo (not the PR), a malicious PR cannot
-      # influence the policy it is scanned against.
+      # Fetch the trusted central policy as a single file from a pinned SHA of
+      # the CENTRAL repo (not the PR), so a PR cannot influence the policy it is
+      # scanned against. It is written to $RUNNER_TEMP, OUTSIDE the workspace:
+      # the workspace holds the code under audit, so nothing trusted is placed
+      # there.
+      #
+      # Fail closed: if the trusted config cannot be fetched or is empty, do not
+      # silently fall back to zizmor's built-in defaults — stop the gate.
       - name: Fetch central zizmor policy (pinned, trusted)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ env.ZIZMOR_CONFIG_REPO }}
-          ref: ${{ env.ZIZMOR_CONFIG_REF }}
-          path: .zizmor-central
-          persist-credentials: false
-          sparse-checkout: ${{ env.ZIZMOR_CONFIG_PATH }}
-          sparse-checkout-cone-mode: false
-
-      # Fail closed: if the trusted config is missing/empty for any reason, do
-      # not silently fall back to zizmor's built-in defaults — stop the gate.
-      - name: Verify central policy is present
         id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cfg=".zizmor-central/${ZIZMOR_CONFIG_PATH}"
-          if [ ! -s "$cfg" ]; then
-            echo "::error::Trusted zizmor config not found at ${cfg}. Failing closed." >&2
+          cfg="${RUNNER_TEMP}/zizmor-enterprise-policy.yml"
+          if ! gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/${ZIZMOR_CONFIG_REPO}/contents/${ZIZMOR_CONFIG_PATH}?ref=${ZIZMOR_CONFIG_REF}" \
+              > "$cfg" || [ ! -s "$cfg" ]; then
+            echo "::error::Could not fetch the trusted zizmor config ${ZIZMOR_CONFIG_REPO}/${ZIZMOR_CONFIG_PATH}@${ZIZMOR_CONFIG_REF}. Failing closed." >&2
             exit 1
           fi
           echo "config=${cfg}" >> "$GITHUB_OUTPUT"

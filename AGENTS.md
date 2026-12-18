@@ -72,11 +72,15 @@ No-op for repos without a queue. `merge_group` is included in `zizmor-scan.yml`.
 
 ## Trust model & config (zizmor gate)
 
-- Central config is fetched via a **separate pinned-SHA checkout** and passed with
-  `config:` (zizmor global discovery) so any repo-local `zizmor.yml` is IGNORED.
-  **Fail closed** if the config is missing.
-- The required workflow runs in the **consuming repo** context, so a second
-  checkout of this central repo is always needed to obtain the policy.
+- Central config is fetched as a **single file at a pinned SHA** (contents API)
+  into `$RUNNER_TEMP` and passed with `config:` (zizmor global discovery) so any
+  repo-local `zizmor.yml` is IGNORED. **Fail closed** if the config is missing.
+- The required workflow runs in the **consuming repo** context, so the policy
+  must always be fetched separately from this central repo.
+- **Treat the workspace as untrusted.** It holds the code under audit, so never
+  place trusted inputs (the policy) there. The job sets `PYTHONSAFEPATH=1`
+  because zizmor-action runs `python3 -m ...` from the workspace, and Python
+  would otherwise import modules from it.
 - `ZIZMOR_CONFIG_REPO = qualcomm/qcom-enterprise-workflows` (this repo is the
   canonical policy source).
 - `ZIZMOR_CONFIG_REF` is pinned to an immutable commit SHA of this repo; bump it
